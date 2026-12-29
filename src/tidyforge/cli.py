@@ -1,4 +1,5 @@
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -33,9 +34,13 @@ def main(argv=None):
         default=None,
         help="Comma-separated extra null placeholders (e.g. 'TBD,missing,N/R').",
     )
+    p_ins.add_argument("--json", action="store_true", help="Print audit results as JSON.")
+    p_ins.add_argument("--sheet", default=0, help="Excel sheet name or index (default: 0).")
+
 
     p_cln=sub.add_parser("clean", help="Clean file and generate script + audit report.")
     p_cln.add_argument("input", help="Path to CSV or Excel file.")
+    p_cln.add_argument("--sheet", default=0, help="Excel sheet name or index (default: 0).")
     p_cln.add_argument("--out", default="tidy_out", help="Output folder (default: tidy_out).")
     p_cln.add_argument("--dry-run", action="store_true", help="Preview summary without writing files.")
     p_cln.add_argument(
@@ -50,11 +55,16 @@ def main(argv=None):
         print(f"Error: file not found: {src}", file=sys.stderr)
         return 1
 
-    df, meta=load_table(src)
+    sheet=int(args.sheet) if str(args.sheet).isdigit() else args.sheet
+    df, meta=load_table(src, sheet=sheet)
     audit=audit_table(df, meta, extra_null_tokens=args.null_tokens)
 
+
     if args.command=="inspect":
-        _print_summary(meta, audit)
+        if args.json:
+            print(json.dumps({"file": meta, "audit": audit}, indent=2, default=str))
+        else:
+            _print_summary(meta, audit)
         return 0
 
     cleaned=clean_dataframe(df, audit, extra_null_tokens=args.null_tokens)
